@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111411">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <title>وسم حدود الآيات · المصحف الإمام</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">المصحف الإمام</a>
+    <span class="local-badge">يعمل دون اتصال</span>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="pageTitle">
+      <h1 id="pageTitle">توقيت الآيات</h1>
+      <p>اختر تسجيلًا ومقطعًا من المصحف. راجع بداية كل آية ونهايتها بالاستماع، ثم صدّر التوقيت المرجعي.</p>
+    </section>
+
+    <section class="setup" aria-labelledby="setupTitle">
+      <div class="section-heading">
+        <h2 id="setupTitle">تسجيل مرجع جديد</h2>
+      </div>
+      <form id="newSessionForm">
+        <div class="form-grid">
+          <label class="field field-wide">اسم التسجيل
+            <input id="sessionName" name="sessionName" type="text" placeholder="يُستخدم اسم الملف تلقائيًا">
+          </label>
+          <label id="recitationPicker" class="field field-wide">تسجيل من مجلد recitations
+            <select id="recitationFile" name="recitationFile"><option value="">جارٍ قراءة المجلد…</option></select>
+            <span id="recitationFolderState" class="field-help" role="status">المجلد الافتراضي: recitations</span>
+          </label>
+          <label class="field field-wide alternate-audio">ملف التسجيل من جهازك
+            <input id="newAudio" name="audio" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus">
+          </label>
+          <label class="field">السورة
+            <select id="surahNumber" name="surahNumber"></select>
+          </label>
+          <label class="field">من الآية
+            <input id="fromAyah" name="fromAyah" type="number" min="1" value="1" required>
+          </label>
+          <label class="field">إلى الآية
+            <input id="toAyah" name="toAyah" type="number" min="1" value="20" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit">ابدأ وسم الآيات</button>
+        </div>
+      </form>
+      <div class="resume-row">
+        <label class="field resume-select">المسودات المحفوظة على هذا الجهاز
+          <select id="savedSessions"><option value="">لا توجد مسودات بعد</option></select>
+        </label>
+        <button id="loadSession" class="secondary-button" type="button" disabled>فتح المسودة</button>
+        <label class="import-button secondary-button">استيراد JSON
+          <input id="importJson" type="file" accept="application/json,.json">
+        </label>
+      </div>
+    </section>
+
+    <section id="workspace" class="workspace" hidden aria-labelledby="workspaceTitle">
+      <div class="work-heading">
+        <div>
+          <h2 id="workspaceTitle">مرجع التسجيل</h2>
+          <p id="sourceLabel" class="muted">لم يُحمّل ملف صوت</p>
+        </div>
+        <div class="work-actions">
+          <span id="saveState" class="save-state" role="status">محفوظ على هذا الجهاز</span>
+          <button id="exportJson" class="secondary-button" type="button">تصدير المرجع</button>
+        </div>
+      </div>
+
+      <label class="field attach-audio">إرفاق ملف الصوت لهذه المسودة
+        <input id="resumeAudio" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus">
+      </label>
+      <p id="audioWarning" class="audio-warning" hidden></p>
+      <div id="qrtPanel" class="qrt-panel" hidden>
+        <button id="runQrt" class="primary-button" type="button">اقتراح التوقيت عبر QRT</button>
+        <p id="qrtStatus" role="status">يحلّل QRT التسجيل على جهازك. تُراجع اقتراحاته قبل اعتمادها.</p>
+      </div>
+
+      <div id="audioPanel" class="audio-panel">
+        <audio id="audio" controls preload="metadata"></audio>
+        <div id="waveformPanel" class="waveform-panel" hidden>
+          <button id="showWaveform" class="secondary-button" type="button">عرض الموجة الصوتية</button>
+          <canvas id="waveform" width="1000" height="66" aria-label="الموجة الصوتية وموضع التشغيل" hidden></canvas>
+          <label>سرعة الاستماع
+            <select id="listenRate"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
+          </label>
+        </div>
+        <div class="seek-row">
+          <span id="currentTime" class="timecode">00:00.000</span>
+          <input id="seek" type="range" min="0" max="0" step="0.005" value="0" aria-label="موضع التشغيل، بخطوة ٥ مللي ثانية">
+          <span id="duration" class="timecode">00:00.000</span>
+        </div>
+        <div class="fine-seek-row" aria-label="تحريك موضع التشغيل بدقة">
+          <span>تحريك دقيق</span>
+          <div class="fine-seek-buttons" dir="ltr">
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="-100" aria-label="ارجع ١٠٠ مللي ثانية">−100 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="-50">−50 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="-25" aria-label="ارجع ٢٥ مللي ثانية">−25 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="-5" aria-label="ارجع ٥ مللي ثانية">−5 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="5" aria-label="تقدّم ٥ مللي ثانية">+5 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="25" aria-label="تقدّم ٢٥ مللي ثانية">+25 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="50">+50 ms</button>
+            <button class="secondary-button fine-seek-button" type="button" data-seek-nudge="100" aria-label="تقدّم ١٠٠ مللي ثانية">+100 ms</button>
+          </div>
+        </div>
+        <div class="transport-row">
+          <button id="previousAyah" class="secondary-button" type="button">الآية السابقة</button>
+          <button id="playAyah" class="play-button" type="button">استمع إلى الآية المحددة</button>
+          <button id="nextAyah" class="secondary-button" type="button">الآية التالية</button>
+        </div>
+      </div>
+
+      <div class="progress-line">
+        <span id="progressText">٠ من ٠ مكتملة</span>
+        <span id="selectedReference">—</span>
+      </div>
+
+      <div class="labeling-layout">
+        <div class="labeling-work">
+          <section class="editor" aria-labelledby="editorTitle">
+            <div class="editor-heading">
+              <div>
+                <p class="muted">الآية المحددة</p>
+                <h3 id="editorTitle">—</h3>
+              </div>
+              <div class="editor-nav">
+                <button id="editorPrevious" type="button" class="icon-button" aria-label="الآية السابقة">السابق</button>
+                <button id="editorNext" type="button" class="icon-button" aria-label="الآية التالية">التالي</button>
+              </div>
+            </div>
+            <div id="timeFields" class="time-fields">
+              <fieldset class="boundary-card" data-boundary="start">
+                <legend>بداية الآية</legend>
+                <input id="startSeconds" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="00:00.000" aria-label="بداية الآية بالدقائق والثواني والمللي ثانية">
+                <div class="boundary-actions">
+                  <button id="markStart" class="secondary-button" type="button">تعيين من التشغيل</button>
+                  <button class="secondary-button" type="button" data-preview>اسمع حول البداية</button>
+                </div>
+                <div class="boundary-adjust">
+                  <button class="secondary-button" type="button" data-nudge="-50">−50 ms</button>
+                  <button class="secondary-button" type="button" data-nudge="50">+50 ms</button>
+                </div>
+                <button class="secondary-button confirm-boundary" type="button" data-confirm hidden>اعتماد البداية</button>
+              </fieldset>
+              <fieldset class="boundary-card" data-boundary="end">
+                <legend>نهاية الآية</legend>
+                <input id="endSeconds" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="00:00.000" aria-label="نهاية الآية بالدقائق والثواني والمللي ثانية">
+                <div class="boundary-actions">
+                  <button id="markEnd" class="secondary-button" type="button">تعيين من التشغيل</button>
+                  <button class="secondary-button" type="button" data-preview>اسمع حول النهاية</button>
+                </div>
+                <div class="boundary-adjust">
+                  <button class="secondary-button" type="button" data-nudge="-50">−50 ms</button>
+                  <button class="secondary-button" type="button" data-nudge="50">+50 ms</button>
+                </div>
+                <button class="secondary-button confirm-boundary" type="button" data-confirm hidden>اعتماد النهاية</button>
+              </fieldset>
+            </div>
+            <p id="boundaryStatus" class="boundary-status" role="status">سجّل البداية والنهاية بعد الاستماع.</p>
+            <div class="editor-actions">
+              <button id="addRepeat" class="secondary-button" type="button">إضافة موضع مكرر لهذه الآية</button>
+              <button id="removeOccurrence" class="text-button" type="button">حذف هذا الموضع</button>
+            </div>
+            <p class="keyboard-hint">اختصارات: المسافة تشغيل/إيقاف · Ctrl+Alt+J للبداية · Ctrl+Alt+K للنهاية · ↑ و ↓ للتنقل بين الآيات.</p>
+          </section>
+
+          <section class="ayah-list" aria-label="قائمة الآيات في المرجع">
+            <div class="list-heading"><span>الآية / الموضع</span><span>البداية</span><span>النهاية</span></div>
+            <div id="ayahRows" class="ayah-rows"></div>
+          </section>
+        </div>
+
+        <aside class="surah-text-panel" aria-labelledby="surahTextTitle">
+          <div class="surah-text-heading">
+            <h3 id="surahTextTitle">نص السورة</h3>
+            <p id="surahTextStatus" class="muted" role="status" aria-live="polite">اختر مسودة لعرض آيات سورتها.</p>
+          </div>
+          <div id="surahVerses" class="surah-verses" lang="ar" dir="rtl"></div>
+          <p class="surah-text-credit">نص القرآن: Tanzil Project © 2007–2026 · CC BY 3.0 · <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">tanzil.net</a></p>
+        </aside>
+      </div>
+    </section>
+
+    <footer class="privacy-note">يبقى الصوت على جهازك. يمكن مشاركة ملف التوقيت JSON دون التسجيل.</footer>
+  </main>
+</body>
+</html>
